@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Speed Stars 総合管理</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;color:#18212f;background:#f3f5f8}
+*{box-sizing:border-box}body{margin:0}header{background:#15243a;color:white;padding:20px max(16px,calc((100% - 1100px)/2))}
+header h1{margin:0;font-size:1.35rem}header p{margin:6px 0 0;color:#cbd5e1;font-size:.9rem}
+main{max-width:1100px;margin:auto;padding:16px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,.btn{border:0;border-radius:9px;padding:10px 14px;background:#e2e8f0;color:#172033;font-weight:650;cursor:pointer}
+button.primary{background:#1d4ed8;color:white}button.danger{background:#fee2e2;color:#991b1b}
+button:disabled{opacity:.45;cursor:not-allowed}
+.panel{background:white;border:1px solid #e1e6ee;border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 2px 8px #0f172a08}
+h2{font-size:1.15rem;margin:0 0 12px}h3{font-size:1rem;margin:14px 0 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+.metric{background:#f1f5f9;border-radius:10px;padding:12px}.metric small{color:#64748b}.metric strong{display:block;font-size:1.45rem;margin-top:3px;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}
+input,select{padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;max-width:100%}
+input[type=number]{width:105px;font-variant-numeric:tabular-nums}
+label{display:inline-flex;gap:6px;align-items:center;margin:5px 12px 5px 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:8px 7px;border-bottom:1px solid #e8edf3;text-align:left;white-space:nowrap}th{color:#526176;background:#f8fafc}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tablewrap{overflow-x:auto;border:1px solid #e8edf3;border-radius:9px}
+.muted{color:#64748b;font-size:.86rem}.tag{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:999px;padding:3px 8px;font-size:.78rem}
+.heat{border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:10px 0}.heat h4{margin:0 0 8px}
+.resultrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #eef2f7}.ranktable{margin-top:10px}.ranktable th,.ranktable td{padding:6px 8px}.ranknum{font-weight:750;color:#1d4ed8}
+.resultrow span:first-child{min-width:76px}
+.hidden{display:none!important}.notice{padding:10px 12px;background:#eff6ff;border-radius:9px;color:#1e40af;font-size:.9rem}
+footer{color:#64748b;font-size:.8rem;padding:10px 2px 28px}
+@media(max-width:600px){main{padding:10px}header{padding:16px}th,td{padding:7px 5px;font-size:.82rem}.panel{padding:12px}}
+</style>
+</head>
+<body>
+<header><h1>Speed Stars 総合管理</h1><p>大会進行・選手PB・優勝回数・大会履歴をまとめて管理</p></header>
+<main>
+<nav>
+<button class="primary" data-tab="home">ホーム</button>
+<button data-tab="athletes">選手記録</button>
+<button data-tab="meet">大会管理</button>
+<button data-tab="history">大会履歴</button>
+<button data-tab="backup">保存・読込</button>
+</nav>
+<section id="home" class="tab">
+ <div class="panel"><h2>アカウント記録</h2><div class="cards" id="accountCards"></div>
+ <div class="row" style="margin-top:12px"><label>100m <input id="account100" type="number" step="0.01" min="0.01"></label><label>200m <input id="account200" type="number" step="0.01" min="0.01"></label><label>400m <input id="account400" type="number" step="0.01" min="0.01"></label><button id="saveAccount" class="primary">記録を保存</button></div></div>
+ <div class="panel"><h2>選手別トップ記録</h2><div id="topRecords"></div></div>
+ <div class="panel"><h2>管理状況</h2><div id="overview" class="muted"></div></div>
+</section>
+<section id="athletes" class="tab hidden">
+ <div class="panel"><h2>選手記録一覧</h2>
+ <p class="muted">優勝回数は「100m・200m・400m」の順。未入力は未登録として扱います。</p>
+ <div class="row"><label>検索ID <input id="athleteSearch" type="number" min="0" max="25" placeholder="0〜25"></label><button id="clearSearch">解除</button></div>
+ <div class="tablewrap"><table><thead><tr><th>ID</th><th class="num">100m PB</th><th class="num">200m PB</th><th class="num">400m PB</th><th>優勝回数</th><th>メモ</th><th>操作</th></tr></thead><tbody id="athleteRows"></tbody></table></div>
+ <p class="muted">記録を直接編集できます。大会結果からのPB自動更新も引き続き使えます。</p>
+ <div id="editAthletePanel" class="heat hidden"></div>
+ </div>
+</section>
+<section id="meet" class="tab hidden">
+ <div class="panel"><h2>大会を作成</h2>
+ <div class="row"><label>大会名 <input id="meetName" value="新しい大会" maxlength="50"></label>
+ <label>種目 <select id="event"><option>100m</option><option>200m</option><option>400m</option></select></label>
+ <button class="primary" id="createMeet">大会を作成</button></div>
+ <p class="muted">26人を5組（6・5・5・5・5人）に分けます。予選は各組上位2人＋残りのタイム上位6人、準決勝は各組上位3人＋残りのタイム上位2人が通過します。</p>
+ </div>
+ <div id="activeMeet"></div>
+</section>
+<section id="history" class="tab hidden"><div class="panel"><h2>大会履歴</h2><div id="historyList"></div></div></section>
+<section id="backup" class="tab hidden">
+ <div class="panel"><h2>ファイル保存・読込</h2>
+ <p>大会結果や選手記録をJSONファイルとして書き出せます。別の端末や次回利用時は、そのファイルを読み込んで続きから管理してください。</p>
+ <div class="row"><button class="primary" id="exportBtn">データをファイルに保存</button><label class="btn">JSONファイルを読み込む <input id="importFile" type="file" accept=".json,application/json" hidden></label></div>
+ <p class="muted">このページ自体は管理ツールです。データの引き継ぎには、定期的にJSONファイルを保存してください。読み込みは現在のデータを置き換えます。</p>
+ <div id="saveStatus" class="notice">初期データを読み込み済みです。</div>
+ </div>
+ <div class="panel"><h2>登録済みアカウント記録</h2><div id="accountBackup"></div></div>
+</section>
+<footer>初期データ：選手ID 0〜25。タイムは秒。大会結果のPB自動更新は種目ごとに判定します。</footer>
+</main>
+<script>
+const initialAthletes = [
+[0,9.42,18.18,42.16,null,""],[1,9.36,18.10,41.86,[0,2,0],""],[2,9.39,18.06,42.05,[2,0,0],""],
+[3,9.30,18.07,42.69,[2,0,0],""],[4,9.39,18.24,44.24,[0,1,0],""],[5,9.38,18.18,42.21,null,""],
+[6,9.34,18.05,41.85,null,""],[7,9.39,18.02,41.58,null,""],[8,9.42,18.20,41.76,null,""],
+[9,9.38,18.14,41.28,[2,1,0],"2冠達成"],[10,9.34,18.09,41.36,[1,0,0],""],[11,9.38,18.07,41.76,[1,0,0],""],
+[12,9.36,18.31,42.39,null,""],[13,9.30,18.06,42.07,[1,1,0],""],[14,9.43,18.26,43.12,[0,1,0],""],
+[15,9.38,18.41,41.68,[0,1,0],""],[16,9.53,18.15,40.55,[0,1,0],""],[17,9.48,17.79,40.07,[0,2,1],"2冠達成・400m新記録"],
+[18,9.46,18.56,43.35,[2,0,0],""],[19,9.43,18.07,41.60,[0,1,0],""],[20,9.38,17.97,41.80,null,""],
+[21,9.41,18.24,41.93,null,""],[22,9.42,18.10,41.94,null,""],[23,9.37,18.13,41.68,[1,0,0],""],
+[24,9.37,18.06,41.73,[1,0,0],""],[25,9.38,18.05,41.26,[0,1,0],""]
+];
+const accountRecords={"100m":9.28,"200m":17.75,"400m":40.07};
+let state={version:1,athletes:initialAthletes.map(x=>({id:x[0],pb:[x[1],x[2],x[3]],wins:x[4],memo:x[5]})),accountRecords,meets:[],activeMeet:null};
+const events=["100m","200m","400m"];
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toFixed(2);
+function saveLocal(){try{localStorage.setItem("speedStarsManager",JSON.stringify(state));}catch(e){}}
+function setStatus(s){$("saveStatus").textContent=s;}
+function render(){
+ renderHome();renderAthletes();renderHistory();renderMeet();$("accountBackup").innerHTML=events.map(e=>`${e}: <b>${fmt(state.accountRecords[e])}秒</b>`).join(" ／ ");
+}
+function renderHome(){
+ $("accountCards").innerHTML=events.map(e=>`<div class="metric"><small>${e} アカウント記録</small><strong>${fmt(state.accountRecords[e])}秒</strong></div>`).join("");
+ $("topRecords").innerHTML=events.map((e,k)=>{let a=[...state.athletes].sort((x,y)=>x.pb[k]-y.pb[k])[0];return `<p><b>${e}</b>：選手${a.id}／${fmt(a.pb[k])}秒</p>`}).join("");
+ $("overview").textContent=`選手 ${state.athletes.length}人登録・大会履歴 ${state.meets.length}件`+(state.activeMeet?`・進行中「${state.activeMeet.name}」`:"・進行中の大会なし");
+}
+function renderAthletes(){
+ let q=$("athleteSearch").value.trim();
+ $("athleteRows").innerHTML=state.athletes.filter(a=>q===""||String(a.id)===q).sort((a,b)=>a.id-b.id).map(a=>`<tr><td>${a.id}</td><td class="num">${fmt(a.pb[0])}</td><td class="num">${fmt(a.pb[1])}</td><td class="num">${fmt(a.pb[2])}</td><td>${a.wins?a.wins.join("・"):"未登録"}</td><td>${esc(a.memo||"—")}</td><td><button data-edit-athlete="${a.id}">編集</button></td></tr>`).join("");
+ document.querySelectorAll("[data-edit-athlete]").forEach(b=>b.onclick=()=>editAthlete(Number(b.dataset.editAthlete)));
+}
+function editAthlete(id){
+ let a=state.athletes.find(x=>x.id===id), panel=$("editAthletePanel");
+ panel.classList.remove("hidden");
+ panel.innerHTML=`<h3>選手${id}の記録を編集</h3><div class="row">
+ <label>100m PB <input id="editPB0" type="number" min="0.01" step="0.01" value="${a.pb[0]}"></label>
+ <label>200m PB <input id="editPB1" type="number" min="0.01" step="0.01" value="${a.pb[1]}"></label>
+ <label>400m PB <input id="editPB2" type="number" min="0.01" step="0.01" value="${a.pb[2]}"></label></div>
+ <div class="row"><label>100m優勝回数 <input id="editW0" type="number" min="0" step="1" value="${a.wins?.[0]??0}"></label>
+ <label>200m優勝回数 <input id="editW1" type="number" min="0" step="1" value="${a.wins?.[1]??0}"></label>
+ <label>400m優勝回数 <input id="editW2" type="number" min="0" step="1" value="${a.wins?.[2]??0}"></label></div>
+ <div class="row"><label>メモ <input id="editMemo" maxlength="100" value="${esc(a.memo||"")}"></label>
+ <button id="saveAthleteEdit" class="primary">保存</button><button id="cancelAthleteEdit">閉じる</button></div>`;
+ $("saveAthleteEdit").onclick=()=>{
+  let pb=[0,1,2].map(i=>Number($("editPB"+i).value)), wins=[0,1,2].map(i=>Number($("editW"+i).value));
+  if(pb.some(v=>!Number.isFinite(v)||v<=0)||wins.some(v=>!Number.isInteger(v)||v<0)){alert("PBは0より大きい数値、優勝回数は0以上の整数で入力してください。");return;}
+  a.pb=pb;a.wins=wins;a.memo=$("editMemo").value;saveLocal();render();$("editAthletePanel").classList.add("hidden");setStatus("選手記録を手動で更新しました。");
+ };
+ $("cancelAthleteEdit").onclick=()=>panel.classList.add("hidden");
+}
+function renderHistory(){
+ $("historyList").innerHTML=state.meets.length?state.meets.slice().reverse().map(m=>`<div class="heat"><b>${esc(m.name)}</b> <span class="tag">${m.event}</span><p class="muted">${m.date} ・ 優勝：${m.winner==null?"未確定":"選手"+m.winner}</p><button data-detail="${m.id}">結果を見る</button><div id="detail-${m.id}" class="hidden muted">${m.results.map(r=>`選手${r.id}: ${fmt(r.time)}秒`).join(" ／ ")}</div></div>`).join(""):"<p class='muted'>まだ大会履歴はありません。</p>";
+ document.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>{$("detail-"+b.dataset.detail).classList.toggle("hidden")});
+}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function createMeet(){
+ if(state.activeMeet&&!confirm("進行中の大会があります。新しい大会を作成すると、現在の大会は履歴に未確定として移します。続けますか？"))return;
+ if(state.activeMeet){state.meets.push({...state.activeMeet, date:new Date().toLocaleDateString("ja-JP"),winner:null});}
+ let name=$("meetName").value.trim()||"大会";
+ let event=$("event").value;
+ let ids=state.athletes.map(a=>a.id);
+ // Fisher-Yates shuffle: 選手をランダムな順番に並べ替えてから各組へ割り振る
+ for(let i=ids.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
+ let sizes=[6,5,5,5,5], heats=[],pos=0;
+ sizes.forEach((n,i)=>{heats.push(ids.slice(pos,pos+n));pos+=n;});
+ state.activeMeet={id:Date.now(),name,event,date:new Date().toLocaleDateString("ja-JP"),stage:"予選",heats:heats.map(ids=>({ids,results:{}})),rounds:[],results:[],winner:null};
+ saveLocal();render();setStatus("大会を作成しました。予選の組分けはランダムです。");
+}
+function rankedRows(heat){
+ return heat.ids.map(id=>({id,time:heat.results[id]})).filter(x=>x.time!==""&&x.time!=null&&Number.isFinite(Number(x.time))&&Number(x.time)>0).map(x=>({...x,time:Number(x.time)})).sort((a,b)=>a.time-b.time);
+}
+function rankTable(heat){
+ let rows=rankedRows(heat);
+ if(!rows.length)return `<p class="muted">タイムを入力すると、この組の順位が表示されます。</p>`;
+ return `<div class="tablewrap ranktable"><table><thead><tr><th>順位</th><th>選手</th><th class="num">タイム</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td class="ranknum">${i+1}位</td><td>選手 ${x.id}</td><td class="num">${fmt(x.time)}秒</td></tr>`).join("")}</tbody></table></div>`;
+}
+function resultInputs(heat,hi,stage){
+ return `<div class="inputrows">${heat.ids.map(id=>{let v=heat.results[id]??"";return `<div class="resultrow"><span>選手 ${id}</span><label>タイム <input type="number" min="0" max="999" step="0.01" placeholder="秒" data-time="${stage}-${hi}-${id}" value="${v}"></label></div>`}).join("")}</div><div class="rankpreview" id="rank-${stage}-${hi}">${rankTable(heat)}</div>`;
+}
+function renderSavedRounds(m){
+ return (m.rounds||[]).map(round=>`<div class="panel"><h3>${round.stage}・各組の確定順位</h3>${round.heats.map((h,i)=>`<div class="heat"><h4>${round.stage} ${i+1}組</h4>${rankTable(h)}</div>`).join("")}</div>`).join("");
+}
+function renderMeet(){
+ let m=state.activeMeet;
+ if(!m){$("activeMeet").innerHTML="<div class='panel'><p class='muted'>進行中の大会はありません。上の欄から大会を作成してください。</p></div>";return;}
+ let label=m.stage;
+ let heats=m.heats.map((h,i)=>`<div class="heat"><h4>${label} ${i+1}組</h4>${resultInputs(h,i,label)}</div>`).join("");
+ $("activeMeet").innerHTML=`${renderSavedRounds(m)}<div class="panel"><div class="row"><h2>${esc(m.name)}</h2><span class="tag">${m.event}・${label}</span></div><p class="muted">各選手のタイムを入力すると、組ごとの順位が自動で表示されます。全員の記録を入力した後に結果を確定できます。</p>${heats}<div class="row"><button class="primary" id="advanceBtn">結果を確定して${label==="予選"?"準決勝へ":label==="準決勝"?"決勝へ":"大会終了"}進む</button><button class="danger" id="cancelMeet">大会を中止</button></div><p class="muted" id="meetMsg"></p></div>`;
+ $("activeMeet").querySelectorAll("[data-time]").forEach(inp=>inp.addEventListener("input",()=>{let [st,hi,id]=inp.dataset.time.split("-");m.heats[Number(hi)].results[id]=inp.value===""?"":Number(inp.value);let preview=$(`rank-${st}-${hi}`);if(preview)preview.innerHTML=rankTable(m.heats[Number(hi)]);saveLocal();}));
+ $("advanceBtn").onclick=advance;
+ $("cancelMeet").onclick=()=>{if(confirm("進行中の大会を中止しますか？")){state.activeMeet=null;saveLocal();render();}};
+}
+function advance(){
+ let m=state.activeMeet, stage=m.stage;
+ let all=[];
+ for(let h of m.heats)for(let id of h.ids){let t=h.results[id];if(t===""||t==null||!Number.isFinite(Number(t))||Number(t)<=0){$("meetMsg").textContent="全選手の有効なタイムを入力してください。";return;}all.push({id,time:Number(t)});}
+ let sortedHeat=m.heats.map(h=>h.ids.map(id=>({id,time:Number(h.results[id])})).sort((a,b)=>a.time-b.time));
+ if(!Array.isArray(m.rounds))m.rounds=[];
+ m.rounds.push({stage,heats:m.heats.map(h=>({ids:[...h.ids],results:{...h.results}}))});
+ if(stage==="予選"){
+  let qualified=sortedHeat.flatMap(h=>h.slice(0,2));
+  let rest=all.filter(x=>!qualified.some(q=>q.id===x.id)).sort((a,b)=>a.time-b.time).slice(0,6);
+  let adv=[...qualified,...rest].sort((a,b)=>a.time-b.time).map(x=>x.id);
+  m.heats=[adv.slice(0,8),adv.slice(8,16)].map(ids=>({ids,results:{}}));m.stage="準決勝";
+ }else if(stage==="準決勝"){
+  let qualified=sortedHeat.flatMap(h=>h.slice(0,3));
+  let rest=all.filter(x=>!qualified.some(q=>q.id===x.id)).sort((a,b)=>a.time-b.time).slice(0,2);
+  let adv=[...qualified,...rest].sort((a,b)=>a.time-b.time).map(x=>x.id);
+  m.heats=[{ids:adv,results:{}}];m.stage="決勝";
+ }else{
+  let final=all.slice().sort((a,b)=>a.time-b.time);
+  let winner=final[0].id, evIndex=events.indexOf(m.event);
+  final.forEach(x=>{let a=state.athletes.find(z=>z.id===x.id);if(x.time<a.pb[evIndex])a.pb[evIndex]=x.time;});
+  let champ=state.athletes.find(a=>a.id===winner);
+  if(!champ.wins)champ.wins=[0,0,0];champ.wins[evIndex]++;
+  state.meets.push({...m,stage:"終了",date:new Date().toLocaleDateString("ja-JP"),winner,results:final});
+  state.activeMeet=null;saveLocal();render();setStatus(`大会終了。選手${winner}が優勝。PBを自動判定しました。`);return;
+ }
+ saveLocal();render();setStatus(`${stage}の結果を確定し、次のラウンドへ進みました。`);
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(s=>s.classList.add("hidden"));$(b.dataset.tab).classList.remove("hidden");document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("primary",x===b));render();});
+$("createMeet").onclick=createMeet;
+$("saveAccount").onclick=()=>{
+ let vals=["100","200","400"].map(e=>Number($("account"+e).value));
+ if(vals.some(v=>!Number.isFinite(v)||v<=0)){alert("アカウント記録は0より大きい数値で入力してください。");return;}
+ events.forEach((e,i)=>state.accountRecords[e]=vals[i]);saveLocal();render();setStatus("アカウント記録を手動で更新しました。");
+};
+$("athleteSearch").oninput=renderAthletes;
+$("clearSearch").onclick=()=>{$("athleteSearch").value="";renderAthletes();};
+$("exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});let a=document.createElement("a");let url=URL.createObjectURL(blob);a.href=url;a.download="speed-stars-data.json";a.click();URL.revokeObjectURL(url);setStatus("JSONファイルを保存しました。次回はこのファイルを読み込んでください。");};
+$("importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let data=JSON.parse(await f.text());if(!Array.isArray(data.athletes)||!Array.isArray(data.meets)||!data.accountRecords)throw Error("形式が違います");if(!confirm("現在のデータを読み込んだファイルの内容に置き換えます。よろしいですか？"))return;state=data;saveLocal();render();setStatus("ファイルからデータを読み込みました。");}catch(err){setStatus("読み込みに失敗しました。Speed StarsのJSONファイルを選んでください。");}e.target.value="";};
+try{let cached=localStorage.getItem("speedStarsManager");if(cached){let d=JSON.parse(cached);if(d&&Array.isArray(d.athletes)&&d.accountRecords)state=d;}}catch(e){}
+render();
+</script>
+</body></html>
