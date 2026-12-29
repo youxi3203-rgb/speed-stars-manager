@@ -76,7 +76,7 @@ footer{color:#64748b;font-size:.8rem;padding:10px 2px 28px}
  </div>
  <div class="panel"><h2>登録済みアカウント記録</h2><div id="accountBackup"></div></div>
 </section>
-<footer>初期データ：選手ID 0〜25。タイムは秒。大会結果のPB自動更新は種目ごとに判定します。</footer>
+<footer>初期データ：選手ID 0〜25。タイムは秒。予選・準決勝・決勝の全ラウンドで、入力確定時にPBを自動更新します。</footer>
 </main>
 <script>
 const initialAthletes = [
@@ -167,7 +167,28 @@ function renderMeet(){
  let label=m.stage;
  let heats=m.heats.map((h,i)=>`<div class="heat"><h4>${label} ${i+1}組</h4>${resultInputs(h,i,label)}</div>`).join("");
  $("activeMeet").innerHTML=`${renderSavedRounds(m)}<div class="panel"><div class="row"><h2>${esc(m.name)}</h2><span class="tag">${m.event}・${label}</span></div><p class="muted">各選手のタイムを入力すると、組ごとの順位が自動で表示されます。全員の記録を入力した後に結果を確定できます。</p>${heats}<div class="row"><button class="primary" id="advanceBtn">結果を確定して${label==="予選"?"準決勝へ":label==="準決勝"?"決勝へ":"大会終了"}進む</button><button class="danger" id="cancelMeet">大会を中止</button></div><p class="muted" id="meetMsg"></p></div>`;
- $("activeMeet").querySelectorAll("[data-time]").forEach(inp=>inp.addEventListener("input",()=>{let [st,hi,id]=inp.dataset.time.split("-");m.heats[Number(hi)].results[id]=inp.value===""?"":Number(inp.value);let preview=$(`rank-${st}-${hi}`);if(preview)preview.innerHTML=rankTable(m.heats[Number(hi)]);saveLocal();}));
+ $("activeMeet").querySelectorAll("[data-time]").forEach(inp=>{
+  inp.addEventListener("input",()=>{
+   let [st,hi,id]=inp.dataset.time.split("-");
+   m.heats[Number(hi)].results[id]=inp.value===""?"":Number(inp.value);
+   let preview=$(`rank-${st}-${hi}`);
+   if(preview)preview.innerHTML=rankTable(m.heats[Number(hi)]);
+   saveLocal();
+  });
+  // 入力欄からフォーカスを外した時点で、予選・準決勝・決勝を問わずPBを即時判定する。
+  inp.addEventListener("change",()=>{
+   let [st,hi,id]=inp.dataset.time.split("-");
+   let time=Number(inp.value), athlete=state.athletes.find(a=>a.id===Number(id));
+   let eventIndex=events.indexOf(m.event);
+   if(athlete && inp.value!=="" && Number.isFinite(time) && time>0 && eventIndex>=0 && time<athlete.pb[eventIndex]){
+    athlete.pb[eventIndex]=time;
+    saveLocal();
+    renderHome();
+    renderAthletes();
+    setStatus(`選手${id}の${m.event} PBを${fmt(time)}秒に更新しました。`);
+   }
+  });
+ });
  $("advanceBtn").onclick=advance;
  $("cancelMeet").onclick=()=>{if(confirm("進行中の大会を中止しますか？")){state.activeMeet=null;saveLocal();render();}};
 }
@@ -191,6 +212,7 @@ function advance(){
  }else{
   let final=all.slice().sort((a,b)=>a.time-b.time);
   let winner=final[0].id, evIndex=events.indexOf(m.event);
+  // PBは各ラウンドのタイム入力確定時に更新済み。決勝でも念のため最終判定する。 
   final.forEach(x=>{let a=state.athletes.find(z=>z.id===x.id);if(x.time<a.pb[evIndex])a.pb[evIndex]=x.time;});
   let champ=state.athletes.find(a=>a.id===winner);
   if(!champ.wins)champ.wins=[0,0,0];champ.wins[evIndex]++;
